@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Calendario de actividades</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <!-- sql.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+  </head>
+  <body data-page="calendario">
+    <header class="header">
+      <nav class="nav container">
+        <div class="brand">Alamedas de Santa Ana</div>
+        <div class="links">
+          <a href="index.html">Inicio</a>
+          <a href="calendario.html">Calendario</a>
+          <a href="consulta.html">Consulta de inquilinos</a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="section">
+        <h2>Calendario de actividades</h2>
+        <div class="calendar">
+          <div class="calendar-header">
+            <div class="row">
+              <div class="input">
+                <label for="sel-month">Mes</label>
+                <select id="sel-month"></select>
+              </div>
+              <div class="input">
+                <label for="sel-year">Año</label>
+                <select id="sel-year"></select>
+              </div>
+            </div>
+            <div class="badge" id="cal-title"></div>
+          </div>
+
+          <div id="weekhead" class="weekhead"></div>
+          <div id="calendar-grid" class="calendar-grid"></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detalle del evento</h2>
+        <div id="event-detail" class="grid"></div>
+      </section>
+    </main>
+
+    <footer class="container">© 2025 Alamedas de Santa Ana</footer>
+
+   <script>
+initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}` })
+  .then(SQL => {
+    fetch('residencial.db')
+      .then(res => res.arrayBuffer())
+      .then(buf => {
+        const db = new SQL.Database(new Uint8Array(buf));
+
+        // Consulta todos los eventos ordenados
+        const stmt = db.prepare(`
+          SELECT Fecha, Titulo, Descripcion
+          FROM Calendario
+          ORDER BY date(Fecha) ASC
+        `);
+
+        let html = '';
+        while (stmt.step()) {
+          const row = stmt.getAsObject();
+          html += `
+            <div class="card">
+              <h3>${row.Fecha} - ${row.Titulo}</h3>
+              <p>${row.Descripcion}</p>
+            </div>
+          `;
+        }
+        stmt.free();
+
+        // Inserta en el detalle
+        document.getElementById('event-detail').innerHTML = html;
+      })
+      .catch(err => console.error(err));
+  });
+</script>
+  </body>
+</html>

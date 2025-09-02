@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Consulta de inquilinos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <!-- sql.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+  </head>
+  <body data-page="consulta">
+    <header class="header">
+      <nav class="nav container">
+        <div class="brand">Alamedas de Santa Ana</div>
+        <div class="links">
+          <a href="index.html">Inicio</a>
+          <a href="calendario.html">Calendario</a>
+          <a href="consulta.html">Consulta de inquilinos</a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="section">
+        <h2>Consulta de cuota de mantenimiento</h2>
+        <form id="frm" class="form">
+          <div class="row">
+            <div class="input">
+              <label for="DPI">DPI</label>
+              <input id="DPI" maxlength="13" placeholder="13 dígitos">
+              <div class="error" id="errDPI"></div>
+            </div>
+            <div class="input">
+              <label for="Casa">Número de Casa</label>
+              <input id="Casa" type="number" min="1" placeholder="Ej. 12">
+              <div class="error" id="errCasa"></div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="input">
+              <label for="Nombre">Primer Nombre</label>
+              <input id="Nombre" placeholder="Ej. Ana">
+              <div class="error" id="errNombre"></div>
+            </div>
+            <div class="input">
+              <label for="Apellido">Primer Apellido</label>
+              <input id="Apellido" placeholder="Ej. López">
+              <div class="error" id="errApellido"></div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="input">
+              <label for="Nacimiento">Fecha de Nacimiento</label>
+              <input id="Nacimiento" type="date">
+              <div class="error" id="errFecha"></div>
+            </div>
+          </div>
+          <div class="row">
+            <button class="button" type="submit">Consultar estado</button>
+          </div>
+        </form>
+        <div id="resultado" class="result"></div>
+      </section>
+
+      <section class="section">
+        <h2>Historial de pagos</h2>
+        <div class="row">
+          <div class="input">
+            <label for="from">Desde</label>
+            <input id="from" type="month">
+          </div>
+          <div class="input">
+            <label for="to">Hasta</label>
+            <input id="to" type="month">
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnHist" class="button secondary" type="button">Consultar historial</button>
+        </div>
+
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Periodo</th>
+                <th>Fecha de pago</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="container">© 2025 Alamedas de Santa Ana</footer>
+
+    <!-- Script integrado -->
+    <script>
+initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}` })
+  .then(SQL => {
+    fetch('residencial.db')
+      .then(res => res.arrayBuffer())
+      .then(buf => {
+        const db = new SQL.Database(new Uint8Array(buf));
+
+        // --- Consulta de inquilino ---
+        document.getElementById('frm').addEventListener('submit', e => {
+          e.preventDefault();
+          const dpi = document.getElementById('DPI').value.trim();
+          const casa = document.getElementById('Casa').value.trim();
+          const nombre = document.getElementById('Nombre').value.trim();
+          const apellido = document.getElementById('Apellido').value.trim();
+          const nacimiento = document.getElementById('Nacimiento').value.trim();
+
+          const stmt = db.prepare(`
+            SELECT *
+            FROM Inquilino
+            WHERE DPI = :dpi
+              AND NumeroCasa = :casa
+              AND PrimerNombre = :nombre
+              AND PrimerApellido = :apellido
+              AND FechaNacimiento = :nacimiento
+          `);
+
+          stmt.bind({ ':dpi': dpi, ':casa': casa, ':nombre': nombre, ':apellido': apellido, ':nacimiento': nacimiento });
+
+          let html = '';
+          if (stmt.step()) {
+            html = `<div class="result ok">Inquilino encontrado ✅</div>`;
+          } else {
+            html = `<div class="result bad">No se encontró el inquilino ❌</div>`;
+          }
+          stmt.free();
+          document.getElementById('resultado').innerHTML = html;
+        });
+
+        // --- Historial de pagos ---
+        document.getElementById('btnHist').addEventListener('click', () => {
+          const from = document.getElementById('from').value; // formato YYYY-MM
+          const to = document.getElementById('to').value;
+
+          const stmt = db.prepare(`
+            SELECT Anio, Mes, FechaPago
+            FROM PagoDeCuotas
+            WHERE (Anio || '-' || printf('%02d', Mes)) BETWEEN :from AND :to
+            ORDER BY Anio, Mes
+          `);
+
+          stmt.bind({ ':from': from, ':to': to });
+
+          let rows = '';
+          while (stmt.step()) {
+            const r = stmt.getAsObject();
+            const periodo = `${r.Anio}-${String(r.Mes).padStart(2,'0')}`;
+            rows += `<tr>
+                       <td>${periodo}</td>
+                       <td>${r.FechaPago}</td>
+                       <td>Pagado ✅</td>
+                     </tr>`;
+          }
+          stmt.free();
+          document.getElementById('hist-tbody').innerHTML = rows;
+        });
+
+      });
+  });
+</script>
+
+
+  </body>
+</html>
